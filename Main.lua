@@ -29,13 +29,13 @@ local FARM_SPEED = 120   -- velocidade de voo (studs por segundo)
 -- Quests / inimigos por level (do maior minLevel para o menor)
 local QUEST_LEVELS = {
 	-- Fountain City (nomes das quests "FountainQuest" 1/2 confirmados; o 3 e os do Upper Skylands abaixo seguem o padrão do jogo, confira no console F9)
-	{minLevel = 650, quest = "FountainQuest",  number = 2, enemy = "Galley Captain",   spawn = nil},
-	{minLevel = 625, quest = "FountainQuest",  number = 1, enemy = "Galley Pirate",    spawn = nil},
+	{minLevel = 650, quest = "FountainQuest",  number = 2, enemy = "Galley Captain",   spawn = Vector3.new(5910, 38, 3991)},
+	{minLevel = 625, quest = "FountainQuest",  number = 1, enemy = "Galley Pirate",    spawn = Vector3.new(5910, 38, 3991)},
 	-- Upper Skylands
-	{minLevel = 550, quest = "SkyExp2Quest",   number = 2, enemy = "Royal Soldier",    spawn = nil},
-	{minLevel = 525, quest = "SkyExp2Quest",   number = 1, enemy = "Royal Squad",      spawn = nil},
-	{minLevel = 475, quest = "SkyExp1Quest",   number = 2, enemy = "Shanda",           spawn = nil},
-	{minLevel = 450, quest = "SkyExp1Quest",   number = 1, enemy = "God's Guard",      spawn = nil},
+	{minLevel = 550, quest = "SkyExp2Quest",   number = 2, enemy = "Royal Soldier",    spawn = Vector3.new(-7822, 5606, -1458)},
+	{minLevel = 525, quest = "SkyExp2Quest",   number = 1, enemy = "Royal Squad",      spawn = Vector3.new(-7822, 5606, -1458)},
+	{minLevel = 475, quest = "SkyExp1Quest",   number = 2, enemy = "Shanda",           spawn = Vector3.new(-4663, 862, -1778)},
+	{minLevel = 450, quest = "SkyExp1Quest",   number = 1, enemy = "God's Guard",      spawn = Vector3.new(-4663, 862, -1778)},
 	-- Underwater City
 	{minLevel = 400, quest = "FishmanQuest",   number = 2, enemy = "Fishman Commando", spawn = Vector3.new(61118, 19, 1567)},
 	{minLevel = 375, quest = "FishmanQuest",   number = 1, enemy = "Fishman Warrior",  spawn = Vector3.new(61118, 19, 1567)},
@@ -574,12 +574,18 @@ do
 end
 
 -- ================= ABAS (barra lateral à esquerda) =================
-local tabBar = Instance.new("Frame")
+local tabBar = Instance.new("ScrollingFrame")
 tabBar.Size = UDim2.new(0, 90, 1, -44)
 tabBar.Position = UDim2.new(0, 8, 0, 38)
 tabBar.BackgroundTransparency = 1
+tabBar.BorderSizePixel = 0
+tabBar.ScrollBarThickness = 3
+tabBar.ScrollBarImageColor3 = Color3.fromRGB(150, 150, 150)
+tabBar.CanvasSize = UDim2.new(0, 0, 0, 0)
+tabBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+tabBar.ScrollingDirection = Enum.ScrollingDirection.Y
 tabBar.Parent = main
-newLayout(tabBar, false, 1)
+newLayout(tabBar, false, 2)
 
 local pages = {}
 local tabButtons = {}
@@ -592,7 +598,7 @@ local function selectTab(name)
 end
 
 local function createTab(name)
-	local btn = newButton(tabBar, name, UDim2.new(1, 0, 0, 20), nil, 13) -- 20px: cabem até 11 abas (a aba Keys só existe pros admins)
+	local btn = newButton(tabBar, name, UDim2.new(1, -6, 0, 26), nil, 13) -- tamanho normal; a barra de abas rola pra baixo (a aba Keys só existe pros admins)
 
 	local page = Instance.new("Frame")
 	page.Size = UDim2.new(1, -114, 1, -46)
@@ -616,7 +622,7 @@ createTab("Player") -- (sem local: o script já está perto do limite de 200 var
 createTab("Quests") -- (sem local: o script já está perto do limite de 200 variáveis locais)
 createTab("Shop")
 createTab("Fighting Style") -- (sem local; conteúdo na aba mais abaixo)
-tabButtons["Fighting Style"].TextSize = 11
+tabButtons["Fighting Style"].TextSize = 12
 -- aba Keys: só aparece pros admins (nick exato, sem diferenciar maiúsculas); sem local novo, pelo mesmo motivo
 if ({pedromurilofdhvc = true, pedromurilofdhvc_2 = true})[string.lower(player.Name)] then
 	gui:SetAttribute("IsAdmin", true)
@@ -2049,7 +2055,12 @@ startBounty = function()
 		local offset = goal - current
 		local dist = offset.Magnitude
 		local newPos = goal
-		if dist > 0.01 then
+		local bMove = gui:GetAttribute("BountyMove")
+		if bMove == "Teleport" then
+			if dist <= 3 then newPos = current end -- já está no ponto: não mexe (evita tremer)
+		elseif bMove == "Instant" then
+			newPos = goal
+		elseif dist > 0.01 then
 			local step = math.min(dist, BOUNTY_SPEED * dt)
 			newPos = current + offset.Unit * step
 		end
@@ -2074,7 +2085,70 @@ bountyResetBtn.MouseButton1Click:Connect(function()
 end)
 
 newLabel(bountyPage, "Chases each player until they die or turn invisible (skips anyone with a higher level than yours); after everyone was visited, joins another server with 5+ players.",
-	UDim2.new(1, 0, 0, 48), UDim2.new(0, 0, 0, 72), 12).TextWrapped = true
+	UDim2.new(1, 0, 0, 48), UDim2.new(0, 0, 0, 108), 12).TextWrapped = true
+
+-- seletor do modo de movimento do Bounty (Fly / Teleport / Instant), igual ao do Farm
+do
+	local MODES = {"Fly", "Teleport", "Instant"}
+	gui:SetAttribute("BountyMove", "Fly")
+
+	local box = Instance.new("TextButton")
+	box.Size = UDim2.new(0.5, -4, 0, 26)
+	box.Position = UDim2.new(0, 0, 0, 74)
+	box.Text = ""
+	box.Font = Enum.Font.FredokaOne
+	box.TextSize = 13
+	box.AutoButtonColor = false
+	box.BorderSizePixel = 0
+	box.Parent = bountyPage
+	corner(box, 6)
+
+	local list = Instance.new("Frame")
+	list.Size = UDim2.new(0.5, -4, 0, #MODES * 24 + (#MODES - 1) * 4)
+	list.Position = UDim2.new(0, 0, 0, 104)
+	list.BorderSizePixel = 0
+	list.Visible = false
+	list.ZIndex = 30
+	list.Parent = bountyPage
+	corner(list, 6)
+	reg(function()
+		list.BackgroundColor3 = T.bg
+		setBorder(list)
+	end, list)
+	newLayout(list, false, 4)
+
+	local btns = {}
+	local function refresh()
+		local cur = gui:GetAttribute("BountyMove")
+		box.Text = "Move: " .. tostring(cur)
+		box.BackgroundColor3 = T.panel
+		box.TextColor3 = T.text
+		setBorder(box)
+		for name, b in pairs(btns) do
+			local on = name == cur
+			paintSel(b, on)
+			b.UIStroke.Enabled = on
+		end
+	end
+	reg(refresh, box)
+
+	for _, name in ipairs(MODES) do
+		local b = newButton(list, name, UDim2.new(1, 0, 0, 24), nil, 13)
+		b:SetAttribute("selKey", "btnSel")
+		addStroke(b)
+		btns[name] = b
+		b.MouseButton1Click:Connect(function()
+			gui:SetAttribute("BountyMove", name)
+			list.Visible = false
+			refresh()
+		end)
+	end
+	for _, d in ipairs(list:GetDescendants()) do
+		if d:IsA("GuiObject") then d.ZIndex = 31 end
+	end
+	box.MouseButton1Click:Connect(function() list.Visible = not list.Visible end)
+	refresh()
+end
 
 if bountyResume then
 	task.spawn(function()
@@ -3271,27 +3345,20 @@ tpGrid.CellPadding = UDim2.new(0, 6, 0, 6)
 tpGrid.SortOrder = Enum.SortOrder.LayoutOrder
 tpGrid.Parent = tpList
 
--- coleta os Models de workspace.Map (entra em Folders)
+-- lista fixa de locais (substitui os mapas de workspace.Map)
+local TELEPORT_SPOTS = {
+	{"Windmill", 1092, 18, 1447}, {"Town", -688, 15, 1583}, {"Sky Area 2", -7822, 5606, -1458},
+	{"Sky Area 1", -4663, 862, -1778}, {"Sky", -5018, 9, -2391}, {"Prision", 5271, 88, 748},
+	{"Pirate Town", -1216, 4, 3921}, {"Mob Boss", -2799, 13, 5423}, {"Marine Start", -2924, 41, 2003},
+	{"Marine Base", -5023, 28, 4327}, {"Magma", -5357, 9, 8527}, {"Jungle", -1444, 61, -37},
+	{"Ice", 1386, 87, -1340}, {"Fountain City", 5910, 38, 3991}, {"Desert", 931, 6, 4481},
+	{"Colosseum", -1683, 39, -3149}, {"UnderWater City", 61165, 6, 1820},
+}
 local function collectMaps()
 	local list = {}
-	local map = workspace:FindFirstChild("Map")
-	-- ponto fixo que substitui o "Fishmen"
-	local fixed = {Name = "UnderWater City", pos = Vector3.new(61165, 6, 1820)}
-	if not map then return {fixed}, false end
-	local function walk(container)
-		for _, item in ipairs(container:GetChildren()) do
-			if item:IsA("Model") then
-				if item.Name:lower():sub(1, 7) ~= "fishmen" then -- "Fishmen" sai da lista
-					table.insert(list, item)
-				end
-			elseif item:IsA("Folder") then
-				walk(item)
-			end
-		end
+	for _, d in ipairs(TELEPORT_SPOTS) do
+		table.insert(list, {Name = d[1], pos = Vector3.new(d[2], d[3], d[4])})
 	end
-	walk(map)
-	table.insert(list, fixed)
-	table.sort(list, function(a, b) return a.Name:lower() < b.Name:lower() end)
 	return list, true
 end
 
@@ -3362,7 +3429,7 @@ local function refreshTeleports()
 		warn("[CombatGui] workspace.Map not found")
 		return
 	end
-	tpStatus.Text = "Maps: " .. #list
+	tpStatus.Text = "Locations: " .. #list
 	for _, model in ipairs(list) do
 		local b = newButton(tpList, model.Name, UDim2.new(0, 100, 0, 28), nil, 13, 6)
 		b.TextTruncate = Enum.TextTruncate.AtEnd
